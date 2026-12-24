@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.abwshkywatb.worldfood",
+        "sha256_cert_fingerprints": ["3C:ED:BE:3F:04:30:BA:D7:0B:C8:38:97:10:07:44:25:FC:15:10:7B:BE:C3:65:29:FC:38:68:BE:81:4E:5C:91"]
+      }
+    }]
