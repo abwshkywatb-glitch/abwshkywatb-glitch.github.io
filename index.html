@@ -229,7 +229,7 @@ det.append(el('p','','الزيت المناسب: زيت نباتي أو زيت �
 const sp=document.getElementById('splash');
 ['🍕','🍣','🌮','🍔','🍛','🥐','🥘','🍜','🍢','🥧'].forEach((e,n)=>{const i=el('i','',e);i.style.left=(n*37%90)+'%';i.style.animationDelay=-(n*.7)+'s';sp.prepend(i)});
 document.getElementById('go').onclick=()=>{
- try{const a=new (window.AudioContext||window.webkitAudioContext)();[294,311,370,392,440,392,370,311,370,311,294,440,587].forEach((f,n)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+n*.24;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.4)})}catch(e){}
+ try{const a=new (window.AudioContext||window.webkitAudioContext)();[523,659,784,1047].forEach((f,n)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+n*.12;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.4)})}catch(e){}
  sp.hidden=true};
 const LG=['ar','en','fr','ja'];
 let lang=load('set').lang||'ar',bg=load('set').bg||0;
@@ -328,8 +328,10 @@ async function getChat(){
  const [A,C,G]=await Promise.all([import(FB+'app.js'),import(FB+'app-check.js'),import(FB+'ai.js')]);
  const app=A.initializeApp(AI_CONFIG);
  C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(APPCHECK_KEY),isTokenAutoRefreshEnabled:true});
- const model=G.getGenerativeModel(G.getAI(app,{backend:new G.GoogleAIBackend()}),{model:'gemini-3.5-flash-lite',systemInstruction:'You are the food assistant of the app World Meals. Answer only about food, dishes, recipes and culinary history, whether or not the dish is in the app. Reply in the language of the user. Be concise. Never invent history: say when it is unknown or disputed. Suggest only halal preparation, without pork or alcohol, and remind the user to verify ingredients. You cannot browse Google, YouTube or TikTok; never claim you did.'});
- return chat=model.startChat()}
+ const make=name=>G.getGenerativeModel(G.getAI(app,{backend:new G.GoogleAIBackend()}),{model:name,systemInstruction:'You are the food assistant of the app World Meals. Answer about food, dishes, recipes, restaurants, food travel and culinary history, whether or not the dish is in the app. Do exactly what the user asked: keep every detail they gave (country, city, number of days, number of meals, budget, ingredients, diet, format). Do not replace it with a general answer and do not add things they did not ask for. If the request is unclear, ask one short question. Reply in the language and dialect of the user. When asked for a schedule, plan or comparison, use a markdown table. Never invent history: say when it is unknown or disputed. Suggest only halal food, without pork or alcohol. The app shows real pictures for you: every reply that mentions any dish, food or drink MUST end with one line: PHOTOS: then the English Wikipedia article titles of up to 7 of them, the one the user asked about first, separated by |. Never say you cannot show pictures and never write image links. You cannot browse the web; never claim you did.'});
+ 
+ let c=make('gemini-3.8-flash').startChat(),lite=false;
+ return chat={sendMessage:async v=>{try{return await c.sendMessage(v)}catch(e){if(lite)throw e;lite=true;c=make('gemini-3.5-flash-lite').startChat({history:await c.getHistory().catch(()=>[])});return c.sendMessage(v)}}}}
 const star=el('button','','✦',()=>{chatBox.hidden=false});star.id='star';star.setAttribute('aria-label','AI');
 star.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);inset-inline-end:18px;z-index:3;width:62px;height:62px;border-radius:50%;font-size:2rem;color:#fff;background:linear-gradient(135deg,#4285f4,#9b72cb,#d96570);box-shadow:0 4px 16px #0008';
 const chatBox=el('div');chatBox.id='chat';chatBox.hidden=true;
@@ -338,12 +340,22 @@ const wrap=el('div'),log=el('div','ugc'),form=el('div'),q=el('input'),send=el('b
 wrap.style.cssText='display:flex;flex-direction:column;height:100%;max-width:520px;margin:auto;gap:10px';
 log.style.cssText='flex:1;overflow-y:auto';form.style.cssText='display:flex;gap:8px';
 q.dataset.ph=q.placeholder='اسأل عن أي أكلة';q.maxLength=500;q.style.cssText='flex:1;min-width:0;font:inherit;padding:12px;border-radius:14px';q.onkeydown=e=>{if(e.key==='Enter')ask()};
+function rich(box,text){box.textContent='';let tb=null;
+ for(const line of text.replace(/\*\*|^#+\s*/gm,'').split('\n')){const s=line.trim();
+  if(s.startsWith('|')){if(/^[|\s:-]+$/.test(s))continue;const cells=s.replace(/^\||\|$/g,'').split('|');
+   if(!tb){const wr=el('div');wr.style.overflowX='auto';tb=el('table');tb.style.cssText='border-collapse:collapse;width:100%;font-size:.9rem';wr.append(tb);box.append(wr)}
+   const tr_=el('tr');cells.forEach(c=>{const td=el(tb.rows.length?'td':'th','',c.trim());td.style.cssText='border:1px solid #0003;padding:6px';tr_.append(td)});tb.append(tr_)}
+  else{tb=null;if(s){const d=el('div','',s);d.dir='auto';box.append(d)}}}}
+async function photos(names,box){for(const n of names){try{
+ const r=await (await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=500&gsrsearch='+encodeURIComponent(n))).json();
+ const x=Object.values(r.query.pages).sort((a,b)=>a.index-b.index).find(y=>y.thumbnail);if(!x)continue;
+ const f=el('figure'),im=el('img'),a=el('a','',x.title+' — Wikipedia');f.style.margin='10px 0';im.src=x.thumbnail.source;im.alt=n;im.style.cssText='width:100%;border-radius:10px;display:block';a.href=x.fullurl;a.target='_blank';a.rel='noopener';f.append(im,a);box.append(f)}catch(e){}}}
 function bubble(text,mine){const b=el('div','',text);b.dir='auto';b.style.cssText='white-space:pre-wrap;padding:10px 12px;border-radius:14px;margin:8px 0;'+(mine?'background:#ffc94a;color:#2a1a05':'background:#fff8e7;color:#2a1a05');log.append(b);log.scrollTop=log.scrollHeight;return b}
 async function ask(){const v=q.value.trim();if(!v||send.disabled)return;q.value='';bubble(v,true);
 
  if(!AI_CONFIG||!APPCHECK_KEY)return bubble(T('المساعد لم يُفعّل بعد.'));
  send.disabled=true;const w=bubble('…');
- try{const r=await (await getChat()).sendMessage(v);w.textContent=r.response.text();
+ try{const r=await (await getChat()).sendMessage(v);const all=r.response.text(),m=all.match(/PHOTOS:\s*(.+)/i);rich(w,all.replace(/PHOTOS:.*$/im,''));if(m)photos(m[1].split('|').map(x=>x.trim()).filter(Boolean).slice(0,7),w);
   const f=el('button','',T('إبلاغ'),()=>{w.textContent=T('شكراً، تم إخفاء الإجابة.');fetch(DB+'/reports/ai/answer.json',{method:'POST',body:'true'}).catch(()=>{})});f.style.cssText='display:block;font-size:.8rem;padding:2px 8px;background:#eee';w.append(f)}
  catch(e){console.error(e);w.textContent=T('تعذر الاتصال بالمساعد. حاول لاحقاً.')}
  send.disabled=false;log.scrollTop=log.scrollHeight}
